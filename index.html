@@ -140,7 +140,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:var(--fa
 .abas{display:none;position:fixed;z-index:8;inset:auto 0 0;grid-template-columns:repeat(4,1fr);background:var(--fundo);border-top:1px solid var(--fio);padding-bottom:env(safe-area-inset-bottom)}.abas>*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;font-size:13px;font-weight:700;text-decoration:none;color:var(--tinta2)}.abas .on{color:var(--marca)}
 .of{position:relative}.selo{position:absolute;top:10px;left:10px;display:flex;gap:4px;padding:0!important;flex-direction:row!important}.selo i{font-style:normal;font-weight:700;font-size:13px;line-height:1;padding:7px 9px;border-radius:8px;background:var(--massa);color:#12301d}.selo i:last-child:not(:first-child){background:var(--verm);color:#fff}
 .lk{min-height:44px;padding:0 4px;font-weight:700;text-decoration:underline;text-underline-offset:4px;color:var(--marca)}.qt .lk{width:auto;font-size:15px;margin-left:8px;padding:0 8px}.lims{display:flex;justify-content:space-between;gap:12px}
-h3{font:400 20px/1.2 var(--tit);margin:28px 0 12px}.nota{font-size:14px;color:var(--tinta2);margin-top:6px}.txe{font-weight:700;font-size:15px;color:var(--marca);margin-top:6px}.txe:empty{display:none}.calc .bt{margin-top:12px}
+h3{font:400 20px/1.2 var(--tit);margin:28px 0 12px}.nota{font-size:14px;color:var(--tinta2);margin-top:6px}.txe{font-weight:700;font-size:15px;color:var(--marca);margin-top:6px}.txe:empty,.cepst:empty{display:none}.calc .bt{margin-top:12px}
 .sug{display:flex;gap:12px;overflow-x:auto;margin:0 -20px;padding:2px 20px 10px;scrollbar-width:thin}.sug button{flex:0 0 132px;display:flex;flex-direction:column;font-size:15px;line-height:1.25}.sug img{width:132px;height:100px;object-fit:cover;border-radius:12px;margin-bottom:8px}.sug .pr{font-size:15px}.sug .pr s{display:block;margin:0}
 .par{display:grid;grid-template-columns:1fr 110px;gap:12px}.ends{display:grid;gap:8px;margin-top:16px;justify-items:start}h3+.ends{margin-top:0}.end{width:100%;border-radius:14px;padding:12px 14px;box-shadow:inset 0 0 0 1.5px var(--borda);line-height:1.35}.end.on{box-shadow:inset 0 0 0 3px var(--marca)}.end b,.end small{display:block}.end small{font-size:15px;color:var(--tinta2)}.duo{display:flex;gap:4px;align-items:center;width:100%}.duo .ic{flex:none}
 .ped{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:16px 0;border-bottom:1px solid var(--fio)}.ped>span{font-weight:700}.ped p,.ped>small,.ped .bt{grid-column:1/-1}.ped small{display:block;font-size:15px;color:var(--tinta2)}
@@ -350,20 +350,32 @@ const pede=async u=>{const c=new AbortController,t=setTimeout(()=>c.abort(),9000
 async function acha(){if(!navigator.geolocation)throw'Este navegador não informa a localização. Digite o endereço.';
  const p=await new Promise((s,n)=>navigator.geolocation.getCurrentPosition(s,e=>n(e.code===1?'A localização está bloqueada. Libere nas permissões do navegador ou digite o endereço.':'Não consegui pegar a localização. Digite o endereço.'),{enableHighAccuracy:true,timeout:12000,maximumAge:60000}));
  const o={lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),perto:Math.round(p.coords.accuracy)};
- try{const a=(await pede(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${o.lat}&lon=${o.lng}&zoom=18&accept-language=pt-BR`)).address||{};Object.assign(o,{rua:a.road||'',num:a.house_number||'',cep:/-?000$/.test(a.postcode||'')?'':a.postcode||'',bai:doMapa(a),cid:a.city||a.town||a.municipality||''})}catch{o.sem=1}return o}
+ try{const a=(await pede(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${o.lat}&lon=${o.lng}&zoom=18&accept-language=pt-BR`)).address||{};Object.assign(o,{rua:a.road||'',num:a.house_number||'',bai:doMapa(a),cid:a.city||a.town||a.municipality||''})}catch{o.sem=1}return o}
 async function porCep(){const e=E;try{const a=await pede(`https://viacep.com.br/ws/${num(e.cep)}/json/`);if(E!==e)return;if(a.erro){err={cep:'CEP não encontrado. Preencha o endereço abaixo.'};return rende()}
  if(sem(a.localidade)!=='manaus'){err={cep:`Este CEP é de ${a.localidade}. A loja entrega em Manaus.`};return rende()}
  err={};e.rua=a.logradouro||e.rua;e.bai=doMapa({suburb:a.bairro})||e.bai;e.lat=e.lng=0;geo='';rende();($('dialog[open] [data-f="E.num"]')||{focus(){}}).focus()}catch{if(E===e){err={cep:'Sem resposta agora. Preencha o endereço abaixo.'};rende()}}}
+/* caminho inverso: acha o CEP pela rua, pelo bairro e, se a rua for dividida, pelo número */
+const ruaL=s=>sem(s).replace(/^(rua|r|avenida|av|travessa|tv|beco|alameda|al|estrada|estr)\b\.?\s+/,'').replace(/\b(dr|des|cel|prof|gal|eng|sta|sto)\b\.?/g,m=>({dr:'doutor',des:'desembargador',cel:'coronel',prof:'professor',gal:'general',eng:'engenheiro',sta:'santa',sto:'santo'})[m.replace('.','')]).replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+/* 2 = trecho do número, 1 = rua inteira, 0,5 = só um conjunto ou loteamento, 0 = outro trecho */
+const serve=(c,n)=>{c=sem(c||'');if(!c)return 1;if(!/^(\d|de \d|ate \d|lado)/.test(c))return .5;if(/^\d/.test(c))return+c.match(/^\d+/)[0]===n?2:0;if(!n)return 1;if(/lado par/.test(c)&&n%2||/lado impar/.test(c)&&!(n%2))return 0;const g=m=>m?+(n%2?m[1]:m[2]||m[1]):null,d=g(c.match(/\bde (\d+)(?:\/(\d+))?/)),a=g(c.match(/\b(?:ate|a) (\d+)(?:\/(\d+))?/));return(d===null||n>=d)&&(a===null||n<=a)?2:0};
+function escolheCep(l,e){const q=ruaL(e.rua),n=+num(e.num)||0,b=bairro(e.bai),m=l.filter(x=>sem(x.localidade)==='manaus'),ig=m.filter(x=>ruaL(x.logradouro)===q),v=(ig.length?ig:m.filter(x=>(' '+ruaL(x.logradouro)+' ').includes(' '+q+' '))).map(x=>({...x,s:serve(x.complemento,n)})).filter((x,_,l)=>x.s>=1||x.s&&!l.some(y=>y.s>=1));
+ const so=y=>{const a=Math.max(...y.map(x=>x.s)),c=[...new Set(y.filter(x=>x.s===a).map(x=>x.cep))];return c.length===1?c[0]:''},no=v.filter(x=>sem(x.bairro)===sem(e.bai)||b&&doMapa({suburb:x.bairro})===b);if(no.length)return{cep:so(no),n:no.length};
+ /* mesma rua em outro bairro: pelo mapa é outra rua; digitado, pode ser condomínio, então avisa */
+ const cep=e.lat?'':so(v);return{cep,n:e.lat?0:v.length,de:cep?v.find(x=>x.cep===cep).bairro:''}}
+const mostraCep=e=>{if(E!==e)return;const i=$('dialog[open] [data-f="E.cep"]'),s=$('dialog[open] .cepst');if(i)i.value=e.cep;if(s)s.textContent=e.st||''};
+async function acheCep(){const e=E;if(!e||num(e.cep)&&!e.auto)return;const k=(e.k||0)+1,q=ruaL(e.rua);e.k=k;e.auto=1;e.cep='';e.st='';if(q.length<3||!e.bai.trim())return mostraCep(e);
+ e.st='Procurando o CEP';mostraCep(e);let r;try{const l=await pede('https://viacep.com.br/ws/AM/Manaus/'+encodeURIComponent(q)+'/json/');r=escolheCep(Array.isArray(l)?l:[],e)}catch{r={cep:'',n:0}}
+ if(e.k!==k||!e.auto)return;e.cep=r.cep;e.st=r.cep?r.de?`Este CEP é da rua no bairro ${r.de}. Confira.`:'CEP encontrado pelo endereço.':r.n>1?num(e.num)?'Esta rua tem mais de um CEP. Pode deixar em branco.':'Esta rua tem mais de um CEP. Escreva o número para eu achar o certo.':'Não achei o CEP desta rua. Pode deixar em branco.';mostraCep(e)}
 const validaE=()=>{const b=achaB(E.bai);if(!E.rua.trim())err.rua='Escreva a rua';if(!E.num.trim())err.num='Escreva o número ou s/n';if(!E.ref.trim())err.ref='A loja pede um ponto de referência';
  if(!E.bai.trim())err.bai='Escolha o bairro';else if(!b.length)err.bai='A loja não entrega neste bairro. Escolha outro ou retire no Planalto';else if(b.length>1)err.bai='Escolha um da lista: '+b.slice(0,3).join(', ');else E.bai=b[0];return!['rua','num','ref','bai'].some(k=>err[k])};
-const guardaE=()=>{const u=eu(),i=E.i;delete E.i;if(i>=0)u.ends[i]=E;else u.ends.push(E);u.end=i>=0?i:u.ends.length-1;E=null;geo='';gravaC()};
+const guardaE=()=>{const u=eu(),i=E.i;delete E.i;delete E.auto;delete E.st;delete E.k;if(i>=0)u.ends[i]=E;else u.ends.push(E);u.end=i>=0?i:u.ends.length-1;E=null;geo='';gravaC()};
 
 /* ---------- pedaços de tela ---------- */
 const ALVO='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
 const OBJ={E:()=>E,L:()=>L,C:()=>C,U:eu};
 const cp=(f,l,x='')=>{const[o,k]=f.split('.');return`<label>${l}<input class="campo" data-f="${f}" value="${esc(OBJ[o]()[k])}" ${x} ${err[k]?'aria-invalid="true"':''}>${err[k]?`<span class="erro">${esc(err[k])}</span>`:''}</label>`};
 const bLoc=o=>`<button class="bt leve cheio" data-a="local" data-o="${o}">${ALVO}<span>Usar minha localização</span></button>${err.geo?`<span class="erro" role="alert">${esc(err.geo)}</span>`:''}`;
-const formE=()=>`${bLoc('E')}${geo?`<p class="avi">${geo}</p>`:''}${cp('E.cep','CEP (opcional)','inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="69000-000"')}${cp('E.bai','Bairro ou condomínio','list="lbai" autocomplete="off"')}<p class="txe" data-de="E" role="status">${esc(bairro(E.bai)?frase(E.bai):'')}</p>
+const formE=()=>`${bLoc('E')}${geo?`<p class="avi">${geo}</p>`:''}${cp('E.cep','CEP (opcional)','inputmode="numeric" autocomplete="postal-code" maxlength="12" placeholder="69000-000"')}<p class="nota cepst" role="status">${esc(E.st||'')}</p>${cp('E.bai','Bairro ou condomínio','list="lbai" autocomplete="off"')}<p class="txe" data-de="E" role="status">${esc(bairro(E.bai)?frase(E.bai):'')}</p>
  <div class="par">${cp('E.rua','Rua','autocomplete="address-line1"')}${cp('E.num','Número')}</div>${cp('E.comp','Complemento (opcional)','placeholder="Bloco, apartamento"')}${cp('E.ref','Ponto de referência')}`;
 const linE=(e,i,a)=>`<button class="end ${a?'on':''}" data-a="usaend" data-i="${i}" aria-pressed="${!!a}"><b>${esc(e.rua)}, ${esc(e.num)}</b><small>${esc([e.comp,e.bai].filter(Boolean).join(', '))}</small><small>Entrega ${txT(e.bai)}${e.lat?', com localização':''}</small></button>`;
 const formL=()=>L.novo?`<div class="fm"><p>Primeira vez neste aparelho. Só falta o nome.</p>${cp('L.nome','Seu nome','autocomplete="name"')}${cp('L.nasc','Data de nascimento (opcional)','type="date" autocomplete="bday" max="'+new Date().toISOString().slice(0,10)+'"')}</div>`
@@ -438,9 +450,9 @@ const AP={
   try{r=await acha()}catch(x){r=null;err={geo:typeof x==='string'?x:'Não consegui pegar a localização. Digite o endereço.'}}
   if(o==='E'&&E!==al)return;
   if(r){const fora=r.cid&&sem(r.cid)!=='manaus';if(fora)err.geo=`Você está em ${r.cid}. A loja entrega em Manaus.`;
-   else if(o==='E'){Object.assign(E,{lat:r.lat,lng:r.lng});if(r.sem)geo='Peguei sua localização, mas não o nome da rua. Ela vai no pedido; complete o endereço.';else{for(const k of['rua','num','cep','bai'])if(r[k])E[k]=r[k];geo=`Achei você em ${esc(r.rua||r.bai)}. Confira a rua e o número.${r.perto>150?' A localização está aproximada.':''} Mapa: © OpenStreetMap.`}}
+   else if(o==='E'){Object.assign(E,{lat:r.lat,lng:r.lng});if(r.sem)geo='Peguei sua localização, mas não o nome da rua. Ela vai no pedido; complete o endereço.';else{for(const k of['rua','num','bai'])if(r[k])E[k]=r[k];E.cep='';E.auto=1;geo=`Achei você em ${esc(r.rua||r.bai)}. Confira a rua e o número.${r.perto>150?' A localização está aproximada.':''} Mapa: © OpenStreetMap.`}}
    else if(r.bai)C.bai=r.bai;else err.geo='Não achei o nome do bairro. Escreva no campo.'}
-  gravaP();if(o==='M'){$('#bai').value=C.bai;$('#rbai').textContent=err.geo||frase(C.bai);b.disabled=false;b.lastElementChild.textContent='Usar minha localização';err={}}else rende()},
+  gravaP();if(o==='M'){$('#bai').value=C.bai;$('#rbai').textContent=err.geo||frase(C.bai);b.disabled=false;b.lastElementChild.textContent='Usar minha localização';err={}}else{rende();if(o==='E'&&r&&!r.sem)acheCep()}},
  revisa(){err={};if(C.modo==='Entrega'&&E)validaE();if(!C.pag)err.pag='Escolha como vai pagar';if(!Object.keys(err).length){if(C.modo==='Entrega'&&E)guardaE();passo=3}sacola();foco()},
  envia(){const u=eu(),e=endS();ult=mensagem();u.ped.unshift({q:Date.now(),it:S,tot:total(),on:C.modo==='Entrega'?`Entrega em ${e.rua}, ${e.num}, ${e.bai}`:'Retirada na loja'});u.ped=u.ped.slice(0,20);gravaC();setTimeout(()=>{S=[];C.cup='';gravaP();guarda();passo=4;sacola()},60)},
  async copia(e){try{await navigator.clipboard.writeText(mensagem());e.textContent='Copiado'}catch{getSelection().selectAllChildren($('#msg'));e.textContent='Texto selecionado, copie'}},
@@ -449,9 +461,9 @@ const AP={
 };
 document.addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)return;const[o,k]=f.split('.');let v=e.target.value;
  if(f==='L.fone'){v=masc(v);e.target.value=v}if(f==='E.cep'){const d=num(v).slice(0,8);v=d.length>5?d.slice(0,5)+'-'+d.slice(5):d;e.target.value=v}if(f==='C.cup')v=v.toUpperCase().trim();
- if(f==='U.nome'&&!v.trim())return;OBJ[o]()[k]=v;if(o==='U'){gravaC();perfilB()}if(o==='C')gravaP();if(f==='E.cep'&&num(v).length===8)porCep();
+ if(f==='U.nome'&&!v.trim())return;OBJ[o]()[k]=v;if(o==='U'){gravaC();perfilB()}if(o==='C')gravaP();if(f==='E.cep'){E.auto=0;E.st='';mostraCep(E);if(num(v).length===8)porCep()}
  if(k==='bai'){const t=e.target.closest('dialog').querySelector('.txe');t.textContent=frase(v);const d=$('#vals');if(d&&o==='C')d.innerHTML=valores()}});
-document.addEventListener('change',e=>{if(e.target.dataset.f==='C.pag'){delete err.pag;sacola();$('[data-f="C.pag"]').focus()}});
+document.addEventListener('change',e=>{if(/^E\.(rua|bai|num)$/.test(e.target.dataset.f||''))acheCep();if(e.target.dataset.f==='C.pag'){delete err.pag;sacola();$('[data-f="C.pag"]').focus()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&/^L\./.test(e.target.dataset.f||'')){e.preventDefault();AP.entra()}});
 
 const A={
